@@ -7,6 +7,7 @@ require "open3"
 require "dependabot/git_commit_checker"
 require "dependabot/cargo/file_updater"
 require "dependabot/cargo/file_updater/manifest_updater"
+require "dependabot/cargo/file_updater/duplicate_package_merger"
 require "dependabot/cargo/file_parser"
 require "dependabot/cargo/helpers"
 require "dependabot/shared_helpers"
@@ -578,7 +579,7 @@ module Dependabot
             content = remove_duplicate_lockfile_entries(content)
           end
 
-          content
+          DuplicatePackageMerger.new(lockfile_content: content, entry_regex: LOCKFILE_ENTRY_REGEX).merged_content
         end
 
         sig { returns(T::Hash[String, String]) }

@@ -1,0 +1,9 @@
+[package]
+name = "app"
+version = "0.1.0"
+authors = ["support@dependabot.com"]
+
+[dependencies]
+time = "0.1.12"
+helper = { git = "ssh://git@github.com/dependabot-fixtures/helper", tag = "v0.1.0", features = ["extra"] }
+middle = { git = "ssh://git@github.com/dependabot-fixtures/middle", tag = "v0.1.0" }

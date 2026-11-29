@@ -976,6 +976,65 @@ RSpec.describe Dependabot::Cargo::FileUpdater::LockfileUpdater do
           end
         end
 
+        context "with an ssh URL git dependency also required by ssh URL from another git dependency" do
+          let(:manifest_fixture_name) { "transitive_git_dep_ssh" }
+          let(:lockfile_fixture_name) { "transitive_git_dep_ssh" }
+          let(:dependency_name) { "time" }
+          let(:dependency_version) { "0.1.40" }
+          let(:dependency_previous_version) { "0.1.38" }
+          let(:requirements) { previous_requirements }
+          let(:previous_requirements) do
+            [{ file: "Cargo.toml", requirement: "0.1.12", groups: [], source: nil }]
+          end
+          let(:helper_https) { "git+https://github.com/dependabot-fixtures/helper?tag=v0.1.0" }
+          let(:helper_ssh) { "git+ssh://git@github.com/dependabot-fixtures/helper?tag=v0.1.0" }
+
+          before do
+            allow(updater).to receive(:run_cargo_command) do |_command, **_kwargs|
+              lockfile_content = File.read("Cargo.lock")
+                                     .sub(%(version = "0.1.38"), %(version = "0.1.40"))
+                                     .sub(
+                                       "d5d788d3aa77bc0ef3e9621256885555368b47bd495c13dd2e7413c89f845520",
+                                       "d825be0eb33fda1a7e68012d51e9c7f451dc1a69391e7fdc197060bb8c56667b"
+                                     )
+
+              # Simulate what cargo does: `middle`'s own manifest (read from its
+              # git checkout) still asks for `helper` by SSH URL, a different
+              # source from the swapped HTTPS URL in the root manifest. Cargo
+              # resolves `helper` under both, with `middle`'s default features
+              # for the SSH copy, and uses long-form references to tell them apart.
+              lockfile_content = lockfile_content
+                                 .sub(%( "helper",\n "middle"), %( "helper 0.1.0 (#{helper_https})",\n "middle"))
+                                 .sub(%( "helper",\n]), %( "helper 0.1.0 (#{helper_ssh})",\n]))
+                                 .sub(%(\n[[package]]\nname = "middle"), <<~ENTRY.chomp)
+
+                                   [[package]]
+                                   name = "helper"
+                                   version = "0.1.0"
+                                   source = "#{helper_ssh}#83141b376b93484341c68fbca3ca110ae5cd2708"
+                                   dependencies = [
+                                    "serde",
+                                   ]
+
+                                   [[package]]
+                                   name = "middle"
+                                 ENTRY
+              File.write("Cargo.lock", lockfile_content)
+            end
+          end
+
+          it "merges the duplicate entries into the lockfile cargo writes with SSH access" do
+            expected = lockfile_body
+                       .sub(%(version = "0.1.38"), %(version = "0.1.40"))
+                       .sub(
+                         "d5d788d3aa77bc0ef3e9621256885555368b47bd495c13dd2e7413c89f845520",
+                         "d825be0eb33fda1a7e68012d51e9c7f451dc1a69391e7fdc197060bb8c56667b"
+                       )
+
+            expect(updated_lockfile_content).to eq(expected)
+          end
+        end
+
         context "with an updated tag" do
           let(:manifest_fixture_name) { "git_dependency_with_tag" }
           let(:lockfile_fixture_name) { "git_dependency_with_tag" }
