@@ -29,7 +29,7 @@ module Dependabot
       # then it should not be in the group, but be an individual PR, or in another group that fits it.
       # SemVer Grouping rules have to be applied after we have a checker, because we need to know the latest version.
       # Other rules are applied earlier in the process.
-      # rubocop:disable Metrics/AbcSize
+      # rubocop:disable Metrics/AbcSize, Metrics/PerceivedComplexity
       sig do
         params(
           group: Dependabot::DependencyGroup,
@@ -65,11 +65,14 @@ module Dependabot
         return update_types.include?("major") if T.must(latest[:major]) > T.must(current[:major])
         return update_types.include?("minor") if T.must(latest[:minor]) > T.must(current[:minor])
         return update_types.include?("patch") if T.must(latest[:patch]) > T.must(current[:patch])
+        # A change below the patch level (e.g. 3.6.1.20261024 -> 3.6.1.20261122) is grouped as a patch update,
+        # matching how "version-update:semver-patch" ignore conditions treat it.
+        return update_types.include?("patch") if latest_version > version
 
         # some ecosystems don't do semver exactly, so anything lower gets individual for now
         false
       end
-      # rubocop:enable Metrics/AbcSize
+      # rubocop:enable Metrics/AbcSize, Metrics/PerceivedComplexity
 
       private
 
