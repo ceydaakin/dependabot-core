@@ -551,6 +551,28 @@ RSpec.describe Dependabot::Gradle::FileParser do
       end
     end
 
+    context "with a script plugin applied from a subproject" do
+      let(:files) { [buildfile, subproject_buildfile, script_plugin] }
+      let(:subproject_buildfile) do
+        Dependabot::DependencyFile.new(
+          name: "app/build.gradle",
+          content: "apply from: '../build.dependencies.gradle'\n"
+        )
+      end
+      let(:script_plugin) do
+        Dependabot::DependencyFile.new(
+          name: "build.dependencies.gradle",
+          content: fixture("script_plugins", "dependencies.gradle")
+        )
+      end
+
+      it "parses the script plugin resolved relative to the subproject" do
+        requirement_files = dependencies.flat_map { |d| d.requirements.map { |r| r[:file] } }.uniq
+
+        expect(requirement_files).to include("build.dependencies.gradle")
+      end
+    end
+
     describe "settings script" do
       subject(:dependencies) { parser.parse }
 

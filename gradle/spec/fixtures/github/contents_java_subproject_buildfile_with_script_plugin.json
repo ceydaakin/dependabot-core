@@ -1,0 +1,13 @@
+{
+  "name": "build.gradle",
+  "path": "app/build.gradle",
+  "sha": "3f1c2a9d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c",
+  "size": 135,
+  "url": "https://api.github.com/repos/gocardless/bump/contents/app/build.gradle?ref=master",
+  "html_url": "https://github.com/gocardless/bump/blob/master/app/build.gradle",
+  "git_url": "https://api.github.com/repos/gocardless/bump/git/blobs/3f1c2a9d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c",
+  "download_url": "https://raw.githubusercontent.com/gocardless/bump/master/app/build.gradle",
+  "type": "file",
+  "content": "YXBwbHkgcGx1Z2luOiAnamF2YScKYXBwbHkgZnJvbTogJy4uL2J1aWxkLmRlcGVuZGVuY2llcy5ncmFkbGUnCgpkZXBlbmRlbmNpZXMgewogICAgaW1wbGVtZW50YXRpb24gJ2NvbS5nb29nbGUuZ3VhdmE6Z3VhdmE6MjMuMy1qcmUnCn0K\n",
+  "encoding": "base64"
+}

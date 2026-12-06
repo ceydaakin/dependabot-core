@@ -178,6 +178,30 @@ RSpec.describe Dependabot::Gradle::FileFetcher do
           .to match_array(%w(build.gradle settings.gradle app/build.gradle))
       end
 
+      context "when the subproject applies a dependencies script plugin" do
+        before do
+          stub_content_request(
+            "app/build.gradle?ref=sha",
+            "contents_java_subproject_buildfile_with_script_plugin.json"
+          )
+          stub_content_request("build.dependencies.gradle?ref=sha", "contents_java_simple_settings.json")
+        end
+
+        it "fetches the script plugin relative to the subproject" do
+          expect(file_fetcher_instance.files.map(&:name))
+            .to match_array(%w(build.gradle settings.gradle app/build.gradle build.dependencies.gradle))
+        end
+
+        context "when the script plugin can't be found" do
+          before { stub_no_content_request("build.dependencies.gradle?ref=sha") }
+
+          it "fetches the other files" do
+            expect(file_fetcher_instance.files.map(&:name))
+              .to match_array(%w(build.gradle settings.gradle app/build.gradle))
+          end
+        end
+      end
+
       context "when the subproject can't be found" do
         before do
           stub_request(:get, File.join(url, "app/build.gradle?ref=sha"))

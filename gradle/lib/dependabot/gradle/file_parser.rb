@@ -88,8 +88,16 @@ module Dependabot
         ).returns(T::Array[Dependabot::DependencyFile])
       end
       def self.find_includes(buildfile, dependency_files)
-        FileParser.find_include_names(buildfile)
-                  .filter_map { |f| dependency_files.find { |bf| bf.name == f } }
+        buildfile_dir = File.dirname(buildfile.name)
+
+        # Gradle resolves `apply from` paths against the applying buildfile's directory
+        # (e.g. `../build.dependencies.gradle` from `app/build.gradle`); the raw name is
+        # kept as a fallback for paths fetched relative to the root.
+        FileParser.find_include_names(buildfile).filter_map do |name|
+          resolved_name = Pathname.new(File.join(buildfile_dir, name)).cleanpath.to_path
+          dependency_files.find { |bf| bf.name == resolved_name } ||
+            dependency_files.find { |bf| bf.name == name }
+        end
       end
 
       # Replaces the contents of string literals and comments with spaces,

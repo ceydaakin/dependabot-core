@@ -88,9 +88,10 @@ module Dependabot
                  properties_file(root_dir)]
                 .compact
         files += wrapper_files(root_dir)
-        files += subproject_buildfiles(root_dir)
+        subproject_files = subproject_buildfiles(root_dir)
+        files += subproject_files
         files += subproject_lockfiles(root_dir)
-        files += dependency_script_plugins(root_dir)
+        files += dependency_script_plugins(root_dir, subproject_files)
         files += convention_plugin_source_files(files, root_dir)
 
         files + included_builds(root_dir)
@@ -286,37 +287,67 @@ module Dependabot
         nil
       end
 
-      # rubocop:disable Metrics/PerceivedComplexity
-      sig { params(root_dir: String).returns(T::Array[DependencyFile]) }
-      def dependency_script_plugins(root_dir)
-        return [] unless buildfile(root_dir)
-
-        dependency_plugin_paths =
-          FileParser.find_include_names(buildfile(root_dir))
-                    .reject { |path| path.include?("://") }
-                    .reject { |path| !path.include?("/") && path.split(".").count > 2 }
-                    .select { |filename| filename.include?("dependencies") }
-                    .map { |path| path.gsub("$rootDir", ".") }
-                    .map { |path| File.join(root_dir, path) }
-                    .uniq
-
-        dependency_plugin_paths.filter_map do |path|
-          # Skip excluded dependency script plugins
-          next nil if Dependabot::FileFiltering.should_exclude_path?(
-            path,
-            "dependency script plugin",
-            @exclude_paths
-          )
-
-          fetch_file_from_host(path)
-        rescue Dependabot::DependencyFileNotFound
-          next nil if file_exists_in_submodule?(path)
-          next nil if path.include?("${")
-
-          raise
-        end
+      # Script plugins are applied from the root buildfile or from any subproject buildfile
+      # (e.g. `apply from: '../build.dependencies.gradle'` in `app/build.gradle`), and Gradle
+      # resolves a relative path against the directory of the buildfile that applies it.
+      sig do
+        params(root_dir: String, subproject_files: T::Array[DependencyFile]).returns(T::Array[DependencyFile])
       end
-      # rubocop:enable Metrics/PerceivedComplexity
+      def dependency_script_plugins(root_dir, subproject_files)
+        root_buildfile = buildfile(root_dir)
+        return [] unless root_buildfile
+
+        plugin_files = dependency_script_plugin_paths(root_dir, root_buildfile).filter_map do |path|
+          fetch_dependency_script_plugin(path, required: true)
+        end
+        subproject_files.each do |subproject_file|
+          dependency_script_plugin_paths(root_dir, subproject_file).each do |path|
+            next if plugin_files.any? { |file| file.name == path }
+
+            file = fetch_dependency_script_plugin(path, required: false)
+            plugin_files << file if file
+          end
+        end
+        plugin_files
+      end
+
+      sig { params(root_dir: String, buildfile: DependencyFile).returns(T::Array[String]) }
+      def dependency_script_plugin_paths(root_dir, buildfile)
+        buildfile_dir = File.dirname(buildfile.name)
+
+        FileParser.find_include_names(buildfile)
+                  .reject { |path| path.include?("://") }
+                  .reject { |path| !path.include?("/") && path.split(".").count > 2 }
+                  .select { |filename| filename.include?("dependencies") }
+                  .map do |path|
+                    if path.start_with?("$rootDir")
+                      clean_join([root_dir, path.sub("$rootDir", ".")])
+                    else
+                      clean_join([buildfile_dir, path])
+                    end
+                  end
+                  .uniq
+      end
+
+      # A missing script plugin applied from a subproject is skipped instead of failing the
+      # whole fetch, since only the root buildfile's script plugins were fetched before.
+      sig { params(path: String, required: T::Boolean).returns(T.nilable(DependencyFile)) }
+      def fetch_dependency_script_plugin(path, required:)
+        # Skip excluded dependency script plugins
+        return nil if Dependabot::FileFiltering.should_exclude_path?(
+          path,
+          "dependency script plugin",
+          @exclude_paths
+        )
+
+        fetch_file_from_host(path)
+      rescue Dependabot::DependencyFileNotFound
+        return nil unless required
+        return nil if file_exists_in_submodule?(path)
+        return nil if path.include?("${")
+
+        raise
+      end
 
       sig { params(path: T.any(Pathname, String)).returns(T::Boolean) }
       def file_exists_in_submodule?(path)
