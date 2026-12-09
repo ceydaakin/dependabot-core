@@ -434,6 +434,27 @@ RSpec.describe Dependabot::SharedHelpers do
     end
   end
 
+  describe ".scp_to_standard" do
+    subject(:standard_uri) { described_class.scp_to_standard(uri) }
+
+    {
+      "git@github.com:org/repo.git" => "https://github.com/org/repo.git",
+      "git@github.com:/org/repo.git" => "https://github.com/org/repo.git",
+      "git@github.com/org/repo.git" => "https://github.com/org/repo.git",
+      "octocorp@octocorp.ghe.com:org/repo.git" => "https://octocorp.ghe.com/org/repo.git",
+      "https://github.com/org/repo.git" => "https://github.com/org/repo.git",
+      "https://user@github.com/org/repo.git" => "https://user@github.com/org/repo.git",
+      "ssh://git@github.com/org/repo.git" => "ssh://git@github.com/org/repo.git",
+      "../relative/repo.git" => "../relative/repo.git"
+    }.each do |input, expected|
+      context "with #{input}" do
+        let(:uri) { input }
+
+        it { is_expected.to eq(expected) }
+      end
+    end
+  end
+
   describe ".excon_headers" do
     it "includes dependabot user-agent header" do
       expect(described_class.excon_headers).to include(

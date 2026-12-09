@@ -71,6 +71,16 @@ RSpec.describe Dependabot::GitMetadataFetcher do
         end
       end
 
+      context "when using an SCP-style URL with a non-git user (GHE.com)" do
+        let(:url) { "octocorp@octocorp.ghe.com:gocardless/business.git" }
+        let(:service_pack_url) do
+          "https://octocorp.ghe.com/gocardless/business.git/info/refs" \
+            "?service=git-upload-pack"
+        end
+
+        it { is_expected.to eq([]) }
+      end
+
       context "when GitHub returns a 404" do
         let(:uri) { "https://github.com/gocardless/business.git" }
 

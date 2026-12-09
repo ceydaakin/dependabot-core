@@ -390,12 +390,16 @@ module Dependabot
       FileUtils.rm_f(T.must(git_store_path))
     end
 
-    # Handle SCP-style git URIs
+    # Handle SCP-style git URIs (`user@host:path`). The user is usually `git`,
+    # but GHE.com requires the enterprise name (`octocorp@octocorp.ghe.com:org/repo.git`).
     sig { params(uri: String).returns(String) }
     def self.scp_to_standard(uri)
-      return uri unless uri.start_with?("git@")
+      return uri if uri.include?("://")
 
-      "https://#{T.must(uri.split('git@').last).sub(%r{:/?}, '/')}"
+      user, separator, host_and_path = uri.partition("@")
+      return uri if separator.empty? || user.empty? || user.include?("/") || user.include?(":")
+
+      "https://#{host_and_path.sub(%r{:/?}, '/')}"
     end
 
     sig { returns(String) }
